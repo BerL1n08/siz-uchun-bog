@@ -169,9 +169,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 /* quality levels: the page steps down by itself when frames get slow */
 const DPR = devicePixelRatio || 1;
 const LEVELS = small
-  ? [{ pr: 1.3, bloom: false, grass: 1, far: 1 }, { pr: 1.05, bloom: false, grass: .75, far: .85 }, { pr: .85, bloom: false, grass: .5, far: .65 }, { pr: .7, bloom: false, grass: .3, far: .45 }]
+  ? [{ pr: 1.6, bloom: false, grass: 1, far: 1 }, { pr: 1.6, bloom: false, grass: .6, far: .7 }, { pr: 1.4, bloom: false, grass: .45, far: .55 }, { pr: 1.2, bloom: false, grass: .3, far: .45 }]
   : [{ pr: 1.75, bloom: true, grass: 1, far: 1 }, { pr: 1.2, bloom: true, grass: .8, far: .85 }, { pr: 1, bloom: false, grass: .55, far: .65 }, { pr: .8, bloom: false, grass: .35, far: .5 }];
-const gov = { level: Math.min(3, Number(params.get('lvl') || 0)), ms: 0, n: 0, wait: 1.5 };
+const gov = { level: Math.min(3, Number(params.get('lvl') || 0)), ms: 0, n: 0, wait: 2, good: 0, ups: 1 };
 let QL = LEVELS[gov.level];
 const PR = Math.min(DPR, QL.pr);
 renderer.setPixelRatio(PR);
@@ -229,7 +229,7 @@ const skyMat = new THREE.ShaderMaterial({
     }`
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), skyMat);
-sky.renderOrder = -10;
+sky.renderOrder = 3;
 scene.add(sky);
 
 /* glow texture */
@@ -668,7 +668,7 @@ let grassMesh;
     m4.compose(v3.set((rnd() - .5) * TILE, 0, (rnd() - .5) * TILE), qt.setFromEuler(eu.set(0, rnd() * 6.3, 0)), sc.set(1, lerp(.4, .85, rnd()), 1)); mesh.setMatrixAt(i, m4);
     mesh.setColorAt(i, rnd() < .08 ? c.copy(cs[3]) : c.copy(cs[0]).lerp(cs[rnd() < .7 ? 1 : 2], rnd()));
   }
-  mesh.frustumCulled = false; scene.add(mesh); grassMesh = mesh; mesh.userData.cap = n; mesh.count = Math.round(n * QL.grass);
+  mesh.frustumCulled = false; scene.add(mesh); grassMesh = mesh; mesh.renderOrder = 1; mesh.userData.cap = n; mesh.count = Math.round(n * QL.grass);
 }
 
 mark('grass');
@@ -709,9 +709,10 @@ mark('grass');
         vec3 meadow = mix(vec3(.085, .19, .035), vec3(.2, .33, .075), big) * (.75 + .5 * fine);
         meadow = mix(meadow, vec3(.045, .1, .022), near * .75);
         // flowers painted between the real ones; they merge into colour far away
+        float rC = length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)}));
         float px = (fwidth(vW.x) + fwidth(vW.z)) * 2.6, soft = smoothstep(.5, 1.7, px);
         vec2 gx = dFdx(iuv), gy = dFdy(iuv); vec3 col = meadow;
-        for (int L = 0; L < ${small ? 2 : 3}; L++) {
+        if (inf.a * inside > .01 && near < .99) for (int L = 0; L < ${small ? 2 : 3}; L++) {
           float a = float(L) * 1.1 + .4; vec2 cq = mat2(cos(a), -sin(a), sin(a), cos(a)) * vW.xz * (1.9 + float(L) * .45), ci = floor(cq);
           float r1 = h21(ci + float(L) * 9.7), r2 = h21(ci + 17.3 + float(L));
           float dotR = length(fract(cq) - .5 - (vec2(r1, r2) - .5) * .5), have = step(.3, h21(ci + 41.));
@@ -719,8 +720,9 @@ mark('grass');
           vec3 pc = textureGrad(uPatch, iuv + (vec2(r1, r2) - .5) * .004, gx, gy).rgb * mix(.7 + .5 * r1, .95, soft);
           col = mix(col, pc, dots * inf.a * inside * (1. - near) * .92);
         }
-        col = mix(col, vec3(.4, .29, .17) * (.7 + .5 * fbm(vW.xz * 2.)), inf.b * inside);
+        if (inf.b * inside > .01) col = mix(col, vec3(.4, .29, .17) * (.7 + .5 * fbm(vW.xz * 2.)), inf.b * inside);
         // the Alps: pasture, forest, rock, snow
+        if (rC > 100.) {
         float slope = 1. - normalize(vWN).y, rough = fbm(vW.xz * .035), det = fbm(vW.xz * .16);
         float alt = vW.y + (rough - .5) * 34.;
         float forest = smoothstep(9., 20., alt + (det - .5) * 26.) * smoothstep(105., 170., length(vW.xz - vec2(${CX.toFixed(1)}, ${CZ.toFixed(1)})));
@@ -730,6 +732,7 @@ mark('grass');
         float streak = vn(vec2((vW.x - vW.z * .6) * .09, vW.y * .025));
         float snow = smoothstep(70., 96., alt + (det - .5) * 50. + (streak - .5) * 70. - slope * 62.);
         col = mix(col, vec3(.86, .91, .98), snow);
+        }
         diffuseColor.rgb = col;`)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         float hi = ${small ? '0.' : 'smoothstep(40., 90., vW.y)'};
@@ -740,7 +743,7 @@ mark('grass');
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (.04 + uGlow * .28);');
   };
-  const land = new THREE.Mesh(g, mat); land.frustumCulled = false; scene.add(land);
+  const land = new THREE.Mesh(g, mat); land.renderOrder = 2; land.frustumCulled = false; scene.add(land);
 }
 
 mark('land');
@@ -1143,10 +1146,12 @@ function setLevel(l) {
 function govern(ms) {
   if (!started || document.hidden || ms > 400) { gov.n = gov.ms = 0; return; }
   if (gov.wait > 0) { gov.wait -= ms / 1000; return; }
-  gov.ms += ms; gov.n++;
-  if (gov.ms < 1100) return;
+  if (ms < 120) { gov.ms += ms; gov.n++; }  // a single hiccup says nothing about the device
+  if (gov.ms < 1500) return;
   const avg = gov.ms / gov.n; gov.ms = gov.n = 0;
-  if (avg > 25 && gov.level < LEVELS.length - 1) { gov.wait = .5; setLevel(avg > 45 ? Math.min(LEVELS.length - 1, gov.level + 2) : gov.level + 1); }
+  if (avg > 31 && gov.level < LEVELS.length - 1) { gov.wait = 1; gov.good = 0; setLevel(gov.level + 1); }
+  else if (avg < 19 && gov.level > 0 && gov.ups > 0) { if (++gov.good >= 3) { gov.ups--; gov.good = 0; gov.wait = 1; setLevel(gov.level - 1); } }
+  else gov.good = 0;
 }
 
 /* ---------- loop ---------- */
