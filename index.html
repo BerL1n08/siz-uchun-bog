@@ -100,8 +100,10 @@
   .tag { color: #ffe39a; border-color: rgba(255, 214, 120, .5); }
   .bagbar { position: absolute; right: 16px; bottom: calc(26px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
   .hud.on .chip2 { pointer-events: auto; }
-  .sound { position: fixed; z-index: 6; right: 16px; top: calc(62px + env(safe-area-inset-top)); opacity: 0; pointer-events: none; }
-  .sound.on { opacity: 1; pointer-events: auto; }
+  .sound { position: fixed; z-index: 6; right: 16px; top: calc(62px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 9px; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+  .sound.on { opacity: 1; }
+  .sound.on button { pointer-events: auto; }
+  .sound button[aria-pressed="false"] { color: rgba(255, 247, 239, .62); }
   .card {
     position: fixed; z-index: 8; left: 50%; bottom: calc(34px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 32px)); transform: translate(-50%, 24px);
     background: #fff8ee; color: #4a2230; border-radius: 22px; padding: 22px 24px 20px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .5s ease, transform .5s ease;
@@ -118,7 +120,7 @@
   .vback { font: 500 13px/1 var(--mono); color: #6b1f36; background: rgba(255,255,255,.55); border: 1px solid rgba(140, 36, 67, .3); border-radius: 999px; padding: 12px 18px; cursor: pointer; }
   .bouquet { background: radial-gradient(90% 70% at 50% 42%, #fff3ec 0%, #fbd9de 60%, #eeb4c3 100%); }
   .bouquet .hud, .bouquet .sound { opacity: 0; pointer-events: none; }
-  .bouquet .hud button { pointer-events: none; }
+  .bouquet .hud button, .bouquet .sound button { pointer-events: none; }
   :focus-visible { outline: 2px solid #ffd9e4; outline-offset: 3px; }
 </style>
 <script type="importmap">
@@ -153,7 +155,7 @@
   <div class="stick" id="stick" aria-hidden="true"><i></i></div>
 </div>
 
-<button class="chip2 sound" id="sound" type="button"></button>
+<div class="sound" id="sound"><button class="chip2" id="music" type="button"></button><button class="chip2" id="nature" type="button"></button></div>
 
 <div class="card" id="card" role="dialog" aria-live="polite">
   <small id="cardn"></small>
@@ -1180,13 +1182,13 @@ for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, (e) 
 
 /* ---------- seven hidden golden tulips ---------- */
 const LINES = [  // shown in the order she finds them, wherever she starts
-  'Topdingiz! Yana oltitasi bog‘da yashiringan, shoshilmang 🌷',
-  'Charchagan kuningizda shu yerdagi ko‘l bo‘yiga keling. U doim tinch.',
-  'Derazasida chiroq yonib turgan uy bo‘lsa, yo‘l qisqaroq tuyuladi.',
-  'Siz hazillashsangiz, kun yengillashadi. Buni o‘zingiz bilmasangiz kerak 🙂',
-  'Imtihonlaringiz oson o‘tsin. Matematikani yenggan odam hammasini yengadi.',
-  'Orzuingizdagi tog‘lar ham shunaqadir. Bir kun o‘z ko‘zingiz bilan ko‘ring, xudo xohlasa.',
-  'Yettinchisi ham sizniki. Bu bog‘ hech qachon so‘lmaydi, xohlagan paytingizda kiring.'
+  'Bu bog‘ni sizga atab yasadim. Yana oltita oltin lola bor, bemalol qidiring 🌷',
+  'Ko‘lni qo‘shayotganda bir narsani o‘yladim: charchagan kuningiz shu yerga kirib, bir oz jim o‘tirsangiz deb.',
+  'Siz yozgan kuni kayfiyatim boshqacha bo‘ladi. Qisqagina yozsangiz ham 🙂',
+  'Imtihonlaringizni yaxshi topshirasiz, bunga ishonaman. Faqat o‘zingizni juda qiynab qo‘ymang.',
+  'Chet elni orzu qilganingiz esimda. Tog‘larni shuning uchun qo‘shdim. Haqiqiysini ham ko‘rasiz, xudo xohlasa.',
+  'Tushimga kiryapsiz deganimda hazillashmagandim. Shunday kuni ertalab uyg‘ongim kelmaydi.',
+  'Hammasini topdingiz. Bu bog‘ sizniki, xohlagan paytingizda kiring. Men shunchaki sizni bir xursand qilmoqchi edim.'
 ];
 const GOLD = GOLD_AT.map(([x, z]) => ({ x, z }));
 let found = new Set(); try { found = new Set(JSON.parse(localStorage.getItem('bog-oltin') || '[]')); } catch (e) {}
@@ -1227,7 +1229,7 @@ function counts() {
 }
 let cardLast = false;
 function openGold(g) {
-  if (!found.has(g.i)) { found.add(g.i); try { localStorage.setItem('bog-oltin', JSON.stringify([...found])); } catch (e) {} g.pop = 1; chime(found.size); }
+  if (!found.has(g.i)) { found.add(g.i); try { localStorage.setItem('bog-oltin', JSON.stringify([...found])); } catch (e) {} g.pop = 1; chime(found.size); note('gold', { n: found.size }, 'gold' + found.size); }
   keys.clear(); releaseStick(); roam.vx = roam.vz = 0;
   const n = [...found].indexOf(g.i) + 1;
   $('#cardn').textContent = `${n} / 7`; $('#cardt').textContent = LINES[n - 1];
@@ -1320,6 +1322,7 @@ function paintBouquet(w, h) {
 }
 function openBouquet() {
   if (!(bag.length + found.size)) return;
+  note('bouquet', { count: bag.length + found.size });
   buildBouquet(); vase.on = true; vase.spin = 0; keys.clear(); releaseStick(); document.body.classList.add('bouquet'); $('#vase').classList.add('on');
 }
 function closeBouquet() { vase.on = false; document.body.classList.remove('bouquet'); $('#vase').classList.remove('on'); vase.scene?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); }
@@ -1335,15 +1338,20 @@ $('#vsave').addEventListener('click', async () => {
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', .93)), file = new File([blob], 'guldasta.jpg', { type: 'image/jpeg' });
   if (location.hostname === 'localhost') window.__shot = c;
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'guldasta.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  note('saved');
   $('#vsave').textContent = 'saqlandi ✓'; setTimeout(() => { $('#vsave').textContent = 'rasmini saqlash'; }, 2500);
 });
 
 /* ---------- sound: wind, birds, crickets, water — all made here; music from a file ---------- */
 const MUSIC = 'musiqa.m4a', MUSIC_VOL = .3;
-const snd = { ctx: null, on: true, next: 0, nextC: 0 };
-try { snd.on = localStorage.getItem('bog-ovoz') !== '0'; } catch (e) {}
+const snd = { ctx: null, on: true, mus: true, next: 0, nextC: 0 };
+try { snd.on = localStorage.getItem('bog-ovoz') !== '0'; snd.mus = localStorage.getItem('bog-musiqa') !== '0'; } catch (e) {}
 const soundBtn = $('#sound');
-function soundLabel() { soundBtn.textContent = snd.on ? 'ovoz: bor' : 'ovoz: yo‘q'; soundBtn.setAttribute('aria-pressed', snd.on); }
+const musicBtn = $('#music'), natureBtn = $('#nature');
+function soundLabel() {
+  musicBtn.textContent = snd.mus ? 'musiqa: bor' : 'musiqa: yo‘q'; musicBtn.setAttribute('aria-pressed', snd.mus);
+  natureBtn.textContent = snd.on ? 'tabiat: bor' : 'tabiat: yo‘q'; natureBtn.setAttribute('aria-pressed', snd.on);
+}
 function startSound() {
   if (snd.ctx) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   const x = snd.ctx = new AC(), out = snd.out = x.createGain(); out.gain.value = 0; out.connect(x.destination); out.gain.linearRampToValueAtTime(snd.on ? 1 : 0, x.currentTime + 2);
@@ -1354,8 +1362,8 @@ function startSound() {
   snd.day = x.createGain(); snd.night = x.createGain(); snd.day.connect(out); snd.night.connect(out); snd.day.gain.value = snd.night.gain.value = 0;
   // the song streams from the file and stays quiet, under the sounds of the garden
   const el = snd.el = new Audio(MUSIC); el.loop = true; el.preload = 'auto';
-  const mg = snd.music = x.createGain(); mg.gain.value = 0; x.createMediaElementSource(el).connect(mg).connect(out); mg.gain.linearRampToValueAtTime(MUSIC_VOL, x.currentTime + 5);
-  if (snd.on) el.play().catch(() => {});
+  const mg = snd.music = x.createGain(); mg.gain.value = 0; x.createMediaElementSource(el).connect(mg).connect(x.destination);
+  if (snd.mus) { mg.gain.linearRampToValueAtTime(MUSIC_VOL, x.currentTime + 5); playMusic(); }
 }
 function tone(dest, f0, f1, at, dur, vol, type = 'sine') {
   const x = snd.ctx, o = x.createOscillator(), g = x.createGain(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + dur);
@@ -1376,10 +1384,53 @@ function soundFrame() {
   if (at > snd.next) { if (n < .5) bird(at + .05); snd.next = at + .7 + Math.random() * 3.2; }
   if (at > snd.nextC) { if (n > .4) cricket(at + .03); snd.nextC = at + .22 + Math.random() * .5; }
 }
-soundBtn.addEventListener('click', () => { snd.on = !snd.on; try { localStorage.setItem('bog-ovoz', snd.on ? '1' : '0'); } catch (e) {} startSound(); if (snd.ctx) { snd.ctx.resume(); if (snd.on) snd.el.play().catch(() => {}); else setTimeout(() => { if (!snd.on) snd.el.pause(); }, 900); snd.out.gain.cancelScheduledValues(0); snd.out.gain.setTargetAtTime(snd.on ? 1 : 0, snd.ctx.currentTime, .25); } soundLabel(); });
-document.addEventListener('visibilitychange', () => { if (!snd.ctx) return; if (document.hidden) { snd.el.pause(); snd.ctx.suspend(); } else { snd.ctx.resume(); if (snd.on) snd.el.play().catch(() => {}); } });
+function playMusic() { snd.el.play().catch(() => {}); }
+function fade(g, v, k = .3) { const at = snd.ctx.currentTime; g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(v, at, k); }
+const keep = (key, v) => { try { localStorage.setItem(key, v ? '1' : '0'); } catch (e) {} };
+musicBtn.addEventListener('click', () => {
+  snd.mus = !snd.mus; keep('bog-musiqa', snd.mus); soundLabel(); startSound(); if (!snd.ctx) return; snd.ctx.resume();
+  fade(snd.music, snd.mus ? MUSIC_VOL : 0); if (snd.mus) playMusic(); else setTimeout(() => { if (!snd.mus) snd.el.pause(); }, 1200);
+});
+natureBtn.addEventListener('click', () => { snd.on = !snd.on; keep('bog-ovoz', snd.on); soundLabel(); startSound(); if (!snd.ctx) return; snd.ctx.resume(); fade(snd.out, snd.on ? 1 : 0); });
+document.addEventListener('visibilitychange', () => { if (!snd.ctx) return; if (document.hidden) { snd.el.pause(); snd.ctx.suspend(); } else { snd.ctx.resume(); if (snd.mus) playMusic(); } });
 addEventListener('pagehide', () => { snd.el?.pause(); snd.ctx?.suspend(); });
 soundLabel(); counts();
+
+/* ---------- a short note to Abdulla's Telegram (own function: bog-notify) ---------- */
+const NOTE_URL = 'https://tsvlbabauuomhfypkpzw.supabase.co/functions/v1/bog-notify', LOCAL = location.hostname !== 'berl1n08.github.io';
+let isMe = false;
+try { if (params.has('men')) { localStorage.setItem('lola-men', '1'); history.replaceState(null, '', location.pathname); } isMe = localStorage.getItem('lola-men') === '1'; } catch (e) {}
+async function deviceInfo() {
+  const ua = navigator.userAgent;
+  let model = "", os = "", app = "";
+  try {
+    const uad = navigator.userAgentData;
+    if (uad && uad.getHighEntropyValues) {
+      const h = await uad.getHighEntropyValues(["model", "platformVersion"]);
+      model = (h.model || "").trim();
+      if (uad.platform === "Android" && h.platformVersion) os = "Android " + h.platformVersion.split(".")[0];
+    }
+  } catch (e) {}
+  if (/iPhone/.test(ua)) { model = "iPhone"; const m = ua.match(/OS (\d+)_(\d+)/); os = m ? "iOS " + m[1] + "." + m[2] : "iOS"; }
+  else if (/iPad/.test(ua)) { model = "iPad"; }
+  else if (/Android/.test(ua)) {
+    if (!model) { const m = ua.match(/Android [\d.]+; ([^;)]+)/); if (m && m[1].trim() !== "K") model = m[1].replace(/ Build.*/, "").trim(); }
+    if (!os) { const m = ua.match(/Android ([\d.]+)/); os = m ? "Android " + m[1] : "Android"; }
+  } else { model = /Windows/.test(ua) ? "Kompyuter (Windows)" : /Mac/.test(ua) ? "Kompyuter (Mac)" : "Kompyuter"; }
+  if (/^SM-/.test(model)) model = "Samsung " + model;
+  if (/Instagram/.test(ua)) app = "Instagram ichida";
+  else if (/Telegram/i.test(ua) || typeof window.TelegramWebviewProxy !== "undefined") app = "Telegram ichida";
+  else if (/CriOS|Chrome/.test(ua)) app = "Chrome";
+  else if (/Safari/.test(ua)) app = "Safari";
+  return [model || "Telefon", os, app].filter(Boolean).join(" · ").slice(0, 80);
+}
+const sent = new Set();
+async function note(event, data = {}, once = event) {
+  if (sent.has(once)) return; sent.add(once);
+  const body = JSON.stringify({ event, data: { ...data, me: isMe, device: await deviceInfo() } });
+  if (LOCAL) { (window.__sent ||= []).push(body); return; }  // nothing leaves this computer while testing
+  fetch(NOTE_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
 
 /* ---------- keep it smooth ---------- */
 function draw() {
@@ -1434,7 +1485,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 $('#replay').addEventListener('click', () => { t = 0; });
-$('#walk').addEventListener('click', startWalk);
+$('#walk').addEventListener('click', () => { startWalk(); note('walk'); });
 $('#back').addEventListener('click', stopWalk);
 modeBtn.addEventListener('click', () => setNight(!roam.night));
 
@@ -1445,7 +1496,7 @@ modeBtn.addEventListener('click', () => setNight(!roam.night));
   requestAnimationFrame(frame);
   const go = $('#go');
   go.disabled = false; go.textContent = 'bog‘ga kirish';
-  go.addEventListener('click', () => { started = true; startSound(); soundBtn.classList.add('on'); $('#start').classList.add('gone'); });
+  go.addEventListener('click', () => { note('open'); started = true; startSound(); soundBtn.classList.add('on'); $('#start').classList.add('gone'); });
   if (params.has('auto')) { started = true; soundBtn.classList.add('on'); $('#start').classList.add('gone'); }
   // local checks only: ?auto&walk=day&at=x,z,yaw
   if (params.has('walk')) {
